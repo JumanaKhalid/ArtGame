@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة الفخار المزخرف - واحة الأحساء</title>
+    <!-- Tailwind CSS for modern responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for child-friendly Arabic typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for playful icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background-color: #FFF9E6;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .btn-bounce:active {
+            transform: scale(0.95);
+        }
+        .pot-spin {
+            animation: spinPot 4s linear infinite;
+        }
+        @keyframes spinPot {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Custom scrollbar for beautiful UI */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FFF3CD;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #E29578;
+            border-radius: 4px;
+        }
+        /* Shake animation for errors */
+        .shake {
+            animation: shake 0.5s ease-in-out;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        /* Confetti or float animations */
+        @keyframes floating {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .float-anim {
+            animation: floating 3s ease-in-out infinite;
+        }
+        /* Glowing hover for painting sectors */
+        .paint-sector {
+            transition: all 0.2s ease-in-out;
+        }
+        .paint-sector:hover {
+            filter: brightness(1.15) saturate(1.1);
+            stroke: #FFFDF6 !important;
+            stroke-width: 4px !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between overflow-x-hidden text-slate-800">
+
+    <script>
+        // Web Audio API Sound generator to make game interactive without external MP3 files
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'success') {
+                // Happy chime
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
+                osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
+                osc.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.3); // C6
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'fail') {
+                // Low buzz
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'click') {
+                // Short pop
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'complete') {
+                // Fanfare
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const oscNote = audioCtx.createOscillator();
+                    const gainNote = audioCtx.createGain();
+                    oscNote.connect(gainNote);
+                    gainNote.connect(audioCtx.destination);
+                    oscNote.type = 'triangle';
+                    oscNote.frequency.value = freq;
+                    gainNote.gain.setValueAtTime(0, audioCtx.currentTime);
+                    gainNote.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + idx * 0.08);
+                    gainNote.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.08 + 0.4);
+                    oscNote.start(audioCtx.currentTime + idx * 0.08);
+                    oscNote.stop(audioCtx.currentTime + idx * 0.08 + 0.45);
+                });
+            } else if (type === 'squish') {
+                // Mud squishing sound
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            }
+        }
+    </script>
+
+    <!-- Global Header -->
+    <header class="w-full max-w-4xl px-4 py-3 flex justify-between items-center bg-[#FFDDD2] shadow-md rounded-b-3xl border-b-4 border-[#E29578] z-30">
+        <div class="flex items-center gap-2">
+            <span class="text-3xl">🏺</span>
+            <h1 class="text-xl md:text-2xl font-black text-[#006D77] tracking-wide" style="-webkit-text-stroke: 0.5px #ffffff;">الفخار المزخرف</h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <!-- Score container -->
+            <div class="bg-white border-2 border-[#E29578] px-3 py-1 rounded-full flex items-center gap-2 shadow-sm">
+                <span class="text-xl">⭐</span>
+                <span id="score-val" class="font-bold text-lg text-[#E29578]">000</span>
+            </div>
+            <!-- Restart Button -->
+            <button onclick="resetGame()" class="btn-bounce bg-red-400 hover:bg-red-500 text-white rounded-full p-2 w-10 h-10 flex items-center justify-center shadow-md border-b-4 border-red-600 font-bold" title="إعادة البدء">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Dynamic Content Wrapper -->
+    <main class="flex-1 w-full max-w-4xl px-4 py-6 flex flex-col justify-center items-center relative min-h-[550px]">
+        
+        <!-- ================= SHASHAH 1: MAIN MENU ================= -->
+        <div id="screen-main-menu" class="w-full bg-white rounded-3xl border-4 border-[#83C5BE] p-6 md:p-8 flex flex-col items-center text-center shadow-xl relative overflow-hidden">
+            <div class="absolute -top-10 -right-10 w-24 h-24 bg-[#FFDDD2] rounded-full opacity-50"></div>
+            <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-[#83C5BE] rounded-full opacity-30"></div>
+            
+            <div class="relative z-10">
+                <!-- Floating potter icon -->
+                <div class="float-anim text-7xl md:text-8xl mb-4">🏺</div>
+                
+                <h2 class="text-3xl md:text-5xl font-black text-[#E29578] mb-2 leading-snug drop-shadow-sm">الفخار المزخرف</h2>
+                <p class="text-base md:text-lg text-[#355C7D] font-bold mb-6">رحلة واقعية ممتعة لاكتشاف صناعة فخار واحة الأحساء العريقة!</p>
+                
+                <!-- Game Concept (فكرة اللعبة) -->
+                <div class="bg-[#FFF9E6] border-2 border-dashed border-[#83C5BE] rounded-2xl p-4 mb-4 text-right">
+                    <h3 class="text-lg font-black text-[#006D77] mb-1">💡 فكرة اللعبة:</h3>
+                    <p class="text-sm md:text-base text-slate-700 leading-relaxed">
+                        هل تعلم أن الأحساء مشهورة بصناعة الفخار الجميل منذ آلاف السنين؟ في هذه اللعبة ستصنع قطعة فخار حقيقية خطوة بخطوة! ستمر بـ <strong>10 مراحل شيقة</strong> تبدأ من عجن الطين الطبيعي وتصفيتة، ثم تشكيل القطعة وتنعيمها، وتجفيفها تحت شمس واحتنا الدافئة وحرقها بالفرن، لتصل إلى نقش الزخارف الجصية الأحسائية التراثية وتلوينها بيدك وعرضها للجمهور!
+                    </p>
+                </div>
+
+                <!-- Instructions (التعليمات) -->
+                <div class="bg-[#EDF6F9] border-2 border-dashed border-[#E29578] rounded-2xl p-4 mb-6 text-right">
+                    <h3 class="text-lg font-black text-[#E29578] mb-1">🎮 كيف نلعب؟</h3>
+                    <ul class="text-xs md:text-sm text-slate-700 space-y-1 list-disc list-inside">
+                        <li>أنجز مهمة كل مرحلة قبل انتهاء <strong>المؤقت الزمني</strong>.</li>
+                        <li>الفخار الذي تبنيه وتشكله سينتقل معك من مرحلة لأخرى حتى يكتمل شكله ويزين بالمعرض.</li>
+                        <li>في مراحل التزيين، اختر الزخرفة ثم اضغط على الفخار بدقة لتثبيتها بالمكان المناسب!</li>
+                    </ul>
+                </div>
+
+                <!-- Start Button -->
+                <button onclick="startGame()" class="btn-bounce bg-emerald-400 hover:bg-emerald-500 text-white font-black text-2xl px-12 py-4 rounded-full shadow-lg border-b-8 border-emerald-600 transition-all transform hover:-translate-y-1 mb-4 flex items-center gap-3 justify-center mx-auto">
+                    <span>ابـدأ اللعـب الآن!</span>
+                    <i class="fa-solid fa-play animate-pulse"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= SHASHAH 2: GAMEPLAY ARENA ================= -->
+        <div id="screen-gameplay" class="hidden w-full bg-white rounded-3xl border-4 border-[#E29578] p-4 md:p-6 flex flex-col justify-between shadow-xl relative min-h-[550px]">
+            
+            <!-- Stage Info & Timer Header -->
+            <div class="flex flex-wrap justify-between items-center gap-2 pb-3 border-b-2 border-dashed border-[#FFDDD2] mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="bg-[#83C5BE] text-white font-black px-3 py-1 rounded-full text-sm md:text-base" id="stage-badge">المرحلة 1</span>
+                    <h3 class="font-bold text-slate-800 text-sm md:text-lg" id="stage-title">اسم المرحلة</h3>
+                </div>
+                <!-- Timer Bar -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <i class="fa-solid fa-hourglass-half text-orange-400 text-lg animate-spin"></i>
+                    <div class="w-28 md:w-40 bg-slate-200 h-4 rounded-full overflow-hidden border border-slate-300 relative">
+                        <div id="timer-bar" class="bg-gradient-to-r from-orange-400 to-red-500 h-full w-full transition-all duration-1000"></div>
+                    </div>
+                    <span id="timer-text" class="font-black text-sm text-slate-700 w-8 text-center">30ث</span>
+                </div>
+            </div>
+
+            <!-- Stage Interaction Container (The dynamic core of each stage) -->
+            <div id="game-interaction-box" class="flex-1 w-full flex flex-col justify-center items-center relative min-h-[340px]">
+                <!-- Dynamic HTML contents loaded here via JavaScript based on stage -->
+            </div>
+
+            <!-- Fakhoor Instruction Speech Bubble -->
+            <div class="mt-4 bg-[#FFF9E6] border-2 border-[#83C5BE] rounded-2xl p-3 flex items-center gap-3 relative shadow-sm">
+                <!-- Mascot avatar -->
+                <div class="w-14 h-14 bg-gradient-to-tr from-[#E29578] to-[#FFF9E6] rounded-full border-2 border-amber-500 flex items-center justify-center text-3xl shrink-0 shadow-inner relative">
+                    🏺
+                    <div class="absolute -top-1 -right-1 bg-white rounded-full p-0.5 text-xs">👀</div>
+                </div>
+                <!-- Speech Text -->
+                <div class="text-right">
+                    <h4 class="font-black text-xs text-[#006D77] mb-0.5">مساعدك فخّور يقول:</h4>
+                    <p id="assistant-bubble" class="text-xs md:text-sm font-semibold text-slate-700 leading-snug">تحميل التعليمات...</p>
+                </div>
+            </div>
+            
+            <!-- Floating Score Notification (+10 or -5 animation anchor) -->
+            <div id="score-popup" class="hidden absolute top-10 right-1/2 translate-x-1/2 bg-[#83C5BE] text-white px-4 py-2 rounded-full font-black text-lg shadow-lg z-50 pointer-events-none transition-all duration-300 transform scale-0">
+                +10⭐
+            </div>
+        </div>
+
+        <!-- ================= SHASHAH 3: WIN / GAME OVER SCREEN ================= -->
+        <div id="screen-game-over" class="hidden w-full bg-white rounded-3xl border-4 border-amber-400 p-6 md:p-8 flex flex-col items-center text-center shadow-xl">
+            <div class="text-7xl mb-4" id="game-over-icon">🏆</div>
+            <h2 id="game-over-title" class="text-3xl md:text-4xl font-black text-[#E29578] mb-2">تهانينا يا بطل الفخار!</h2>
+            <p id="game-over-desc" class="text-slate-600 font-bold mb-6 text-sm md:text-base">لقد اجتزت جميع مراحل التصنيع الواقعية بنجاح ووضعت نقوشك المبدعة!</p>
+            
+            <!-- Star Ratings based on score -->
+            <div class="flex gap-2 text-4xl md:text-5xl mb-6 text-amber-400" id="game-over-stars">
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+                <i class="fa-solid fa-star"></i>
+            </div>
+
+            <!-- Score board -->
+            <div class="bg-[#FFF9E6] border-2 border-dashed border-[#E29578] rounded-2xl p-6 mb-8 w-full max-w-sm">
+                <p class="text-slate-500 text-sm font-bold mb-1">مجموع النقاط التي حصلت عليها:</p>
+                <h3 id="final-score-val" class="text-4xl md:text-5xl font-black text-[#006D77]">100⭐</h3>
+                <div class="mt-4 bg-[#83C5BE] text-white py-1.5 px-4 rounded-full font-bold text-xs md:text-sm">
+                    اللقب الحرفي: <span id="player-title">صانع فخار أحسائي متميز</span>
+                </div>
+            </div>
+
+            <!-- Actions buttons -->
+            <div class="flex flex-wrap justify-center gap-4">
+                <button onclick="resetGame()" class="btn-bounce bg-[#E29578] hover:bg-[#c97c5d] text-white font-black text-lg px-8 py-3 rounded-full shadow-md border-b-4 border-[#a2593f] flex items-center gap-2">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span>إعادة اللعب</span>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Global Footer -->
+    <footer class="w-full max-w-4xl px-4 py-4 mt-auto text-center border-t-2 border-dashed border-[#FFDDD2] z-20">
+        <p class="text-xs md:text-sm font-bold text-slate-500 flex justify-center items-center gap-1.5 flex-wrap">
+            <span>✨ لعبة "الفخار المزخرف" التعليمية التفاعلية للأطفال</span>
+            <span class="text-[#E29578]">|</span>
+            <span>ابتكار: <strong>د. جمانه بنت خالد & AI</strong></span>
+            <span class="text-[#E29578]">|</span>
+            <span>الأحساء، المملكة العربية السعودية 🇸🇦</span>
+        </p>
+    </footer>
+
+    <script>
+        // Game state variables
+        let score = 0;
+        let currentStage = 1;
+        const totalStages = 10;
+        let timer = 30; // Seconds left for current stage
+        let timerInterval = null;
+        let stageData = {}; // Temp store for stage-specific states
+
+        // Central Dynamic Pot Model
+        // This object saves the visual progress of the actual clay piece!
+        let potState = {
+            shapeWidth: 50, // 10 to 100
+            isSmoothed: false,
+            isDried: false,
+            isFired: false,
+            stamps: [], // {patternIndex, pctX, pctY, scale, rotate}
+            colors: {
+                top: "#C87D65",    // default terracotta/baked base
+                shoulder: "#C87D65",
+                middle: "#C87D65",
+                bottom: "#C87D65",
+                handles: "#C87D65"
+            },
+            glazeShine: true // Premium reflective glaze shine
+        };
+
+        // Traditional Al-Ahsa Ornaments Metadata (الزخارف الجصية والأثرية المتطورة)
+        const ahsaOrnaments = [
+            {
+                name: "الوردة الأحسائية",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><circle cx="50" cy="50" r="10" fill="#E29578" stroke="#4A3B32" stroke-width="2"/><circle cx="50" cy="25" r="12" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="50" cy="75" r="12" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="25" cy="50" r="12" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="75" cy="50" r="12" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="32" cy="32" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="1"/><circle cx="68" cy="68" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="1"/><circle cx="32" cy="68" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="1"/><circle cx="68" cy="32" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="1"/></svg>`,
+                svgInner: `<g transform="scale(0.85)"><circle cx="0" cy="0" r="6" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/><circle cx="0" cy="-14" r="8" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="0" cy="14" r="8" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="-14" cy="0" r="8" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="14" cy="0" r="8" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/><circle cx="-10" cy="-10" r="6" fill="#FFDDD2" stroke="#4A3B32" stroke-width="1"/><circle cx="10" cy="10" r="6" fill="#FFDDD2" stroke="#4A3B32" stroke-width="1"/><circle cx="-10" cy="10" r="6" fill="#FFDDD2" stroke="#4A3B32" stroke-width="1"/><circle cx="10" cy="-10" r="6" fill="#FFDDD2" stroke="#4A3B32" stroke-width="1"/></g>`
+            },
+            {
+                name: "المحراب الأحسائي",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><path d="M 50 15 Q 25 40 25 85 L 75 85 Q 75 40 50 15 Z" fill="none" stroke="#E29578" stroke-width="8"/><line x1="25" y1="85" x2="75" y2="85" stroke="#83C5BE" stroke-width="8"/><circle cx="50" cy="55" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/></svg>`,
+                svgInner: `<path d="M 0 -25 Q -20 0 -20 30 L 20 30 Q 20 0 0 -25 Z" fill="none" stroke="#FFFDF6" stroke-width="5" stroke-linejoin="round"/><line x1="-20" y1="30" x2="20" y2="30" stroke="#FFFDF6" stroke-width="5"/><circle cx="0" cy="5" r="7" fill="#83C5BE" stroke="#4A3B32" stroke-width="2"/>`
+            },
+            {
+                name: "المعين المكرر",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><polygon points="50,15 85,50 50,85 15,50" fill="none" stroke="#83C5BE" stroke-width="6"/><polygon points="50,30 70,50 50,70 30,50" fill="#E29578" stroke="#4A3B32" stroke-width="2"/></svg>`,
+                svgInner: `<polygon points="0,-25 25,0 0,25 -25,0" fill="none" stroke="#83C5BE" stroke-width="4" stroke-linejoin="round"/><polygon points="0,-14 14,0 0,14 -14,0" fill="#FFFDF6" stroke="#4A3B32" stroke-width="1.5"/>`
+            },
+            {
+                name: "سعفة النخيل",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><path d="M50,85 Q50,45 75,20" fill="none" stroke="#83C5BE" stroke-width="6" stroke-linecap="round"/><path d="M50,85 Q50,45 25,20" fill="none" stroke="#83C5BE" stroke-width="6" stroke-linecap="round"/><line x1="50" y1="85" x2="50" y2="15" stroke="#E29578" stroke-width="8" stroke-linecap="round"/></svg>`,
+                svgInner: `<path d="M0,25 Q0,-5 20,-25" fill="none" stroke="#FFFDF6" stroke-width="4" stroke-linecap="round"/><path d="M0,25 Q0,-5 -20,-25" fill="none" stroke="#FFFDF6" stroke-width="4" stroke-linecap="round"/><line x1="0" y1="25" x2="0" y2="-25" stroke="#E29578" stroke-width="5" stroke-linecap="round"/>`
+            },
+            {
+                name: "الشراريف الجصية",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><path d="M 10 70 L 10 30 L 30 30 L 30 50 L 50 50 L 50 30 L 70 30 L 70 50 L 90 50 L 90 70" fill="none" stroke="#83C5BE" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+                svgInner: `<path d="M -30 20 L -30 -10 L -10 -10 L -10 10 L 10 10 L 10 -10 L 30 -10 L 30 20" fill="none" stroke="#FFFDF6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`
+            },
+            {
+                name: "سلسلة الخرز",
+                svgBtn: `<svg viewBox="0 0 100 100" class="w-12 h-12"><circle cx="25" cy="50" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/><circle cx="50" cy="50" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/><circle cx="75" cy="50" r="10" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/></svg>`,
+                svgInner: `<circle cx="-20" cy="0" r="6" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/><circle cx="0" cy="0" r="6" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/><circle cx="20" cy="0" r="6" fill="#FFFDF6" stroke="#4A3B32" stroke-width="2"/>`
+            }
+        ];
+
+        // Stage details config: [Name, Duration(s), Instructions]
+        const stagesConfig = {
+            1: {
+                title: "تجميع الطين الطيّب من واحة الأحساء",
+                duration: 40,
+                hint: "انقر على كتل طين الأحساء النقي لتجميعها وتجنب الحجارة والشوائب لتضمن فخاراً قوياً!"
+            },
+            2: {
+                title: "تصفية الطين وغربلته بالماء",
+                duration: 35,
+                hint: "مرر إصبعك أو الفأرة يميناً ويساراً على الغربال لتصفية الطين من الحصى الصغيرة!"
+            },
+            3: {
+                title: "عجن الطين التراثي المرح",
+                duration: 40,
+                hint: "اضغط على زر العجن بسرعة لتصبح الطينة لينة ومرنة وجاهزة للتشكيل الرائع!"
+            },
+            4: {
+                title: "تشكيل جدار الفخار على العجلة",
+                duration: 50,
+                hint: "حرّك شريط الانزلاق لضبط عرض القطعة ومطابقة الهيكل الأخضر للوصول للمقاس المثالي للـ (جحلة) الأحسائية!"
+            },
+            5: {
+                title: "تنعيم جدران الفخار بالإسفنجة المبللة",
+                duration: 30,
+                hint: "انقر على النتوءات الخشنة (الحمراء) لمسحها بالإسفنجة المائية وجعل ملمس الفخار ناعماً كالحرير!"
+            },
+            6: {
+                title: "تجفيف الفخار تحت شمس هجر الدافئة",
+                duration: 45,
+                hint: "المس غيوم الغبار لإبعادها حتى تسطع شمس الأحساء لتجفيف الطين تماماً ليصبح جاهزاً للفرن!"
+            },
+            7: {
+                title: "فرن الفخار التقليدي (الحرق بالنار)",
+                duration: 50,
+                hint: "أضف الحطب للفرن وحافظ على مؤشر الحرارة في النطاق الأخضر لتبخير الماء وحرق الفخار ليصبح صلباً!"
+            },
+            8: {
+                title: "نقش الزخارف الجصيّة الأحسائية المتقدمة",
+                duration: 60,
+                hint: "اختر نقشاً، اضبط حجمه ودورانه بالكامل، ثم انقر على جسم الفخار لترتيب الزخارف كما تحب! (مطلوب 3 نقوش على الأقل للانتقال)"
+            },
+            9: {
+                title: "طلاء وتلوين أجزاء الفخار المبهج",
+                duration: 60,
+                hint: "اختر اللون التراثي من اللوحة، ثم اضغط على أحد أجزاء الفخار لتلوينه بالكامل. شغّل بريق التلميع لجمال مذهل!"
+            },
+            10: {
+                title: "معرض فخار الأحساء التراثي للجمهور",
+                duration: 30,
+                hint: "تحفتك الفريدة معروضة للزوار! انقر على النجوم الذهبية لترى إعجاب وتقدير الحضور لإبداعك!"
+            }
+        };
+
+        function resetPotState() {
+            potState = {
+                shapeWidth: 50,
+                isSmoothed: false,
+                isDried: false,
+                isFired: false,
+                stamps: [],
+                colors: {
+                    top: "#C87D65",
+                    shoulder: "#C87D65",
+                    middle: "#C87D65",
+                    bottom: "#C87D65",
+                    handles: "#C87D65"
+                },
+                glazeShine: true
+            };
+        }
+
+        // Initialize screens
+        function startGame() {
+            playSound('click');
+            document.getElementById('screen-main-menu').classList.add('hidden');
+            document.getElementById('screen-game-over').classList.add('hidden');
+            document.getElementById('screen-gameplay').classList.remove('hidden');
+            score = 0;
+            currentStage = 1;
+            resetPotState();
+            updateScoreUI(0);
+            loadStage(currentStage);
+        }
+
+        function resetGame() {
+            playSound('click');
+            clearInterval(timerInterval);
+            document.getElementById('screen-gameplay').classList.add('hidden');
+            document.getElementById('screen-game-over').classList.add('hidden');
+            document.getElementById('screen-main-menu').classList.remove('hidden');
+        }
+
+        function updateScoreUI(pointsChange) {
+            score += pointsChange;
+            if (score < 0) score = 0;
+            
+            const scoreVal = document.getElementById('score-val');
+            scoreVal.textContent = String(score).padStart(3, '0');
+            
+            // Score popup animations for kids feedback
+            if (pointsChange !== 0) {
+                const popup = document.getElementById('score-popup');
+                popup.textContent = (pointsChange > 0 ? '+' : '') + pointsChange + '⭐';
+                popup.className = `absolute top-20 right-1/2 translate-x-1/2 ${pointsChange > 0 ? 'bg-emerald-500' : 'bg-red-500'} text-white px-4 py-2 rounded-full font-black text-lg shadow-lg z-50 pointer-events-none transition-all duration-300 transform scale-100`;
+                
+                setTimeout(() => {
+                    popup.classList.replace('scale-100', 'scale-0');
+                }, 1000);
+            }
+        }
+
+        function startTimer(duration) {
+            clearInterval(timerInterval);
+            timer = duration;
+            const timerBar = document.getElementById('timer-bar');
+            const timerText = document.getElementById('timer-text');
+            
+            timerText.textContent = timer + "ث";
+            timerBar.style.width = "100%";
+            timerBar.className = "bg-gradient-to-r from-emerald-400 to-emerald-500 h-full w-full transition-all duration-1000";
+
+            timerInterval = setInterval(() => {
+                timer--;
+                timerText.textContent = timer + "ث";
+                const percentage = (timer / duration) * 100;
+                timerBar.style.width = percentage + "%";
+
+                if (percentage < 30) {
+                    timerBar.className = "bg-gradient-to-r from-red-500 to-rose-600 h-full w-full transition-all duration-1000";
+                } else if (percentage < 60) {
+                    timerBar.className = "bg-gradient-to-r from-orange-400 to-orange-500 h-full w-full transition-all duration-1000";
+                }
+
+                if (timer <= 0) {
+                    clearInterval(timerInterval);
+                    playSound('fail');
+                    handleStageTimeout();
+                }
+            }, 1000);
+        }
+
+        function handleStageTimeout() {
+            updateScoreUI(-10);
+            const container = document.getElementById('game-interaction-box');
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-center p-4 shake">
+                    <span class="text-6xl mb-4">⏰</span>
+                    <h3 class="text-2xl font-black text-red-500 mb-2">انتهى الوقت يا بطل!</h3>
+                    <p class="text-slate-600 font-bold mb-4">لا تقلق، الفخار يحتاج إلى المحاولة والصبر لتتعلم!</p>
+                    <button onclick="loadStage(${currentStage})" class="btn-bounce bg-amber-400 hover:bg-amber-500 text-slate-800 font-black px-6 py-3 rounded-full shadow-md border-b-4 border-amber-600">
+                        حاول مجدداً 🏺
+                    </button>
+                </div>
+            `;
+        }
+
+        function completeStage() {
+            clearInterval(timerInterval);
+            playSound('success');
+            // Give score based on remaining time
+            const speedBonus = Math.floor(timer * 0.5);
+            const stagePoints = 20 + speedBonus;
+            updateScoreUI(stagePoints);
+
+            const container = document.getElementById('game-interaction-box');
+            
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-center p-4 animate-bounce">
+                    <span class="text-6xl mb-4">🎉</span>
+                    <h3 class="text-2xl font-black text-emerald-500 mb-2">عمل رائع ومتقن!</h3>
+                    <p class="text-slate-600 font-bold mb-4">لقد أنجزت خطوات هذه المرحلة وحصلت على <span class="text-amber-500 font-black">+${stagePoints}⭐</span></p>
+                    <button onclick="nextStage()" class="btn-bounce bg-emerald-400 hover:bg-emerald-500 text-white font-black px-8 py-3 rounded-full shadow-md border-b-4 border-emerald-600 text-lg">
+                        المرحلة التالية <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function nextStage() {
+            currentStage++;
+            if (currentStage > totalStages) {
+                showGameOver();
+            } else {
+                loadStage(currentStage);
+            }
+        }
+    </script>
+
+    <script>
+        // Dynamic Pot Generator SVG Markup with detailed 5 sectors & glazed reflection
+        function getPotHTML(state, showBumps = false, interactivePart = null) {
+            // Mapping shapeWidth (10 to 100) to actual scaleX scale factor (0.65 to 1.4)
+            const currentScaleX = 0.65 + ((state.shapeWidth - 10) / 90) * 0.75;
+            
+            // Define clay colors depending on processed physical states
+            let baseColorTop = state.colors.top;
+            let baseColorShoulder = state.colors.shoulder;
+            let baseColorMiddle = state.colors.middle;
+            let baseColorBottom = state.colors.bottom;
+            let baseColorHandles = state.colors.handles;
+            
+            // Wet clay state (greyish mud brown)
+            if (!state.isFired) {
+                let clayColor = "#8E807A"; 
+                if (state.isDried) {
+                    // Dry clay color (beige-pale sand)
+                    clayColor = "#C6B2A8"; 
+                } else if (currentStage === 6) {
+                    // Progression color between wet and dry
+                    const dryProgress = (stageData.cloudsCleared || 0) / 4;
+                    if (dryProgress === 0.25) clayColor = "#9B8C86";
+                    if (dryProgress === 0.50) clayColor = "#AA9B94";
+                    if (dryProgress === 0.75) clayColor = "#BCAAA3";
+                }
+                baseColorTop = baseColorShoulder = baseColorMiddle = baseColorBottom = baseColorHandles = clayColor;
+            } else if (currentStage === 7) {
+                // Kiln firing color progression from clay beige to red terracotta
+                const fireProgress = Math.min(1, (stageData.optimalTime || 0) / 8);
+                if (fireProgress < 0.25) {
+                    baseColorTop = baseColorShoulder = baseColorMiddle = baseColorBottom = baseColorHandles = "#BCAAA3";
+                } else if (fireProgress < 0.50) {
+                    baseColorTop = baseColorShoulder = baseColorMiddle = baseColorBottom = baseColorHandles = "#C89584";
+                } else if (fireProgress < 0.75) {
+                    baseColorTop = baseColorShoulder = baseColorMiddle = baseColorBottom = baseColorHandles = "#D48265";
+                } else {
+                    baseColorTop = baseColorShoulder = baseColorMiddle = baseColorBottom = baseColorHandles = "#C87D65";
+                }
+            }
+            
+            // Building unified responsive SVG pot paths with glossy shine highlights option
+            let svg = `
+            <svg id="live-pot-svg" viewBox="0 0 200 250" class="w-full h-full drop-shadow-xl" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="pot-depth-shading" cx="50%" cy="30%" r="70%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.2"/>
+                        <stop offset="100%" stop-color="#000000" stop-opacity="0.3"/>
+                    </radialGradient>
+                    <linearGradient id="glaze-gloss" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+                        <stop offset="25%" stop-color="#ffffff" stop-opacity="0.1"/>
+                        <stop offset="70%" stop-color="#000000" stop-opacity="0.05"/>
+                        <stop offset="90%" stop-color="#ffffff" stop-opacity="0.3"/>
+                    </linearGradient>
+                </defs>
+                
+                <!-- Floor shadow of the pot -->
+                <ellipse cx="100" cy="218" rx="${55 * currentScaleX}" ry="12" fill="#4A3B32" opacity="0.3" />
+
+                <!-- The structural segments of the pot -->
+                <g id="pot-structure">
+                    
+                    <!-- TWO TRADITIONAL HANDLES (عراوي الجحلة) -->
+                    <g transform="translate(100, 130) scale(${currentScaleX}, 1) translate(-100, -130)">
+                        <!-- Left Handle -->
+                        <path id="part-handles-left" d="M 60 90 C 25 90 25 150 60 150" 
+                              fill="none" stroke="${baseColorHandles}" stroke-width="14" stroke-linecap="round"
+                              class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                        <path d="M 60 90 C 25 90 25 150 60 150" fill="none" stroke="#4A3B32" stroke-width="3" stroke-linecap="round" pointer-events="none" />
+                        
+                        <!-- Right Handle -->
+                        <path id="part-handles-right" d="M 140 90 C 175 90 175 150 140 150" 
+                              fill="none" stroke="${baseColorHandles}" stroke-width="14" stroke-linecap="round"
+                              class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                        <path d="M 140 90 C 175 90 175 150 140 150" fill="none" stroke="#4A3B32" stroke-width="3" stroke-linecap="round" pointer-events="none" />
+                    </g>
+
+                    <!-- BASE / FOOT (Bottom) -->
+                    <path id="part-bottom" d="M 85 190 Q 100 192 115 190 L 122 212 Q 100 216 78 212 Z" 
+                          fill="${baseColorBottom}" stroke="#4A3B32" stroke-width="3" stroke-linejoin="round"
+                          class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                    <path d="M 85 190 Q 100 192 115 190 L 122 212 Q 100 216 78 212 Z" fill="url(#pot-depth-shading)" pointer-events="none" />
+
+                    <!-- BULBOUS BODY (Middle, gets scaled horizontally on wheel) -->
+                    <g transform="translate(100, 130) scale(${currentScaleX}, 1) translate(-100, -130)">
+                        
+                        <!-- Middle Bulbous (البطن) -->
+                        <path id="part-middle" d="M 70 105 Q 100 102 130 105 Q 170 135 160 165 Q 150 195 115 190 Q 100 192 85 190 Q 50 195 40 165 Q 30 135 70 105 Z" 
+                              fill="${baseColorMiddle}" stroke="#4A3B32" stroke-width="3" stroke-linejoin="round"
+                              class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                        <path d="M 70 105 Q 100 102 130 105 Q 170 135 160 165 Q 150 195 115 190 Q 100 192 85 190 Q 50 195 40 165 Q 30 135 70 105 Z" fill="url(#pot-depth-shading)" pointer-events="none" />
+                        
+                        <!-- Shoulder Segment (الكتف) -->
+                        <path id="part-shoulder" d="M 80 70 Q 100 68 120 70 L 130 105 Q 100 102 70 105 Z" 
+                              fill="${baseColorShoulder}" stroke="#4A3B32" stroke-width="3" stroke-linejoin="round"
+                              class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                        <path d="M 80 70 Q 100 68 120 70 L 130 105 Q 100 102 70 105 Z" fill="url(#pot-depth-shading)" pointer-events="none" />
+                    </g>
+
+                    <!-- NECK / RIM (Top Neck) -->
+                    <path id="part-top" d="M 75 40 Q 100 35 125 40 L 120 70 Q 100 68 80 70 Z" 
+                          fill="${baseColorTop}" stroke="#4A3B32" stroke-width="3" stroke-linejoin="round"
+                          class="paint-sector transition-colors duration-300 ${interactivePart ? 'cursor-pointer' : ''}" />
+                    <path d="M 75 40 Q 100 35 125 40 L 120 70 Q 100 68 80 70 Z" fill="url(#pot-depth-shading)" pointer-events="none" />
+
+                </g>
+                
+                <!-- STAMPS LAYER (Engraved traditional ornaments) -->
+                <g id="live-stamps-group" pointer-events="none">
+            `;
+
+            // Draw all placed stamps with individual scaling, translation, and rotation!
+            state.stamps.forEach(stamp => {
+                const ornament = ahsaOrnaments[stamp.patternIndex];
+                const stampScale = stamp.scale || 0.55;
+                const stampRotate = stamp.rotate || 0;
+                svg += `
+                    <g transform="translate(100, 130) scale(${currentScaleX}, 1) translate(-100, -130)">
+                        <g transform="translate(${stamp.pctX}, ${stamp.pctY}) scale(${stampScale}) rotate(${stampRotate})">
+                            ${ornament.svgInner}
+                        </g>
+                    </g>
+                `;
+            });
+
+            svg += `
+                </g>
+            `;
+
+            // Add the premium shiny glazed reflection layer on top if activated
+            if (state.isFired && state.glazeShine) {
+                svg += `
+                    <!-- Premium glaze reflection overlay -->
+                    <g transform="translate(100, 130) scale(${currentScaleX}, 1) translate(-100, -130)" pointer-events="none">
+                        <!-- Body Gloss Reflection -->
+                        <path d="M 70 105 Q 100 102 130 105 Q 170 135 160 165 Q 150 195 115 190 Q 100 192 85 190 Q 50 195 40 165 Q 30 135 70 105 Z" fill="url(#glaze-gloss)" opacity="0.45" />
+                        <!-- Shoulder Gloss Reflection -->
+                        <path d="M 80 70 Q 100 68 120 70 L 130 105 Q 100 102 70 105 Z" fill="url(#glaze-gloss)" opacity="0.35" />
+                    </g>
+                    <!-- Top Neck Gloss Reflection -->
+                    <path d="M 75 40 Q 100 35 125 40 L 120 70 Q 100 68 80 70 Z" fill="url(#glaze-gloss)" opacity="0.4" pointer-events="none" />
+                `;
+            }
+
+            // Render interactive bumps only for the smoothing stage
+            if (showBumps && stageData.bumps) {
+                stageData.bumps.forEach((bump, i) => {
+                    if (bump.active) {
+                        // Place bumps exactly on outer margins of the dynamically scaled body
+                        const rawX = bump.side === 'left' ? (100 - (56 * currentScaleX)) : (100 + (56 * currentScaleX));
+                        const rawY = bump.y;
+                        svg += `
+                            <g class="cursor-pointer" onclick="clearBump(${i})">
+                                <circle cx="${rawX}" cy="${rawY}" r="12" fill="#E76F51" opacity="0.75" class="animate-pulse" />
+                                <circle cx="${rawX}" cy="${rawY}" r="6" fill="#FFF" />
+                            </g>
+                        `;
+                    }
+                });
+            }
+
+            svg += `</svg>`;
+            return svg;
+        }
+    </script>
+
+    <script>
+        function loadStage(stageNum) {
+            clearInterval(timerInterval);
+            const conf = stagesConfig[stageNum];
+            document.getElementById('stage-badge').textContent = `المرحلة ${stageNum}`;
+            document.getElementById('stage-title').textContent = conf.title;
+            document.getElementById('assistant-bubble').textContent = conf.hint;
+            
+            const container = document.getElementById('game-interaction-box');
+            container.innerHTML = ''; // Clear prior gameplay elements
+
+            stageData = {}; // Clear previous temporary data
+            
+            startTimer(conf.duration);
+
+            // Execute dynamic rendering for chosen stage
+            switch(stageNum) {
+                case 1: setupStage1(container); break;
+                case 2: setupStage2(container); break;
+                case 3: setupStage3(container); break;
+                case 4: setupStage4(container); break;
+                case 5: setupStage5(container); break;
+                case 6: setupStage6(container); break;
+                case 7: setupStage7(container); break;
+                case 8: setupStage8(container); break;
+                case 9: setupStage9(container); break;
+                case 10: setupStage10(container); break;
+            }
+        }
+
+        // ================= STAGE 1: Collect Clay =================
+        function setupStage1(container) {
+            stageData.needed = 6;
+            stageData.collected = 0;
+            
+            const grid = document.createElement('div');
+            grid.className = "grid grid-cols-3 gap-3 w-full max-w-sm p-2";
+            
+            const items = [
+                { type: 'clay', active: true },
+                { type: 'clay', active: true },
+                { type: 'stone', active: true },
+                { type: 'clay', active: true },
+                { type: 'stone', active: true },
+                { type: 'clay', active: true },
+                { type: 'stone', active: true },
+                { type: 'clay', active: true },
+                { type: 'clay', active: true }
+            ];
+
+            items.sort(() => Math.random() - 0.5);
+
+            items.forEach((item, index) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-bounce bg-[#FFF9E6] hover:bg-amber-100 border-2 border-[#83C5BE] rounded-2xl h-20 flex flex-col items-center justify-center text-3xl shadow-sm relative overflow-hidden";
+                
+                if (item.type === 'clay') {
+                    btn.innerHTML = `<span>🪵</span><span class="absolute bottom-1 text-[10px] text-slate-500 font-bold">طين نقي</span>`;
+                    btn.onclick = () => {
+                        if (!item.active) return;
+                        playSound('click');
+                        item.active = false;
+                        btn.style.opacity = '0.3';
+                        btn.innerHTML = '✅';
+                        stageData.collected++;
+                        updateProgress1();
+                    };
+                } else {
+                    btn.innerHTML = `<span>🪨</span><span class="absolute bottom-1 text-[10px] text-slate-500 font-bold">حجارة</span>`;
+                    btn.onclick = () => {
+                        if (!item.active) return;
+                        playSound('fail');
+                        btn.classList.add('shake');
+                        setTimeout(() => btn.classList.remove('shake'), 500);
+                        updateScoreUI(-5);
+                    };
+                }
+                grid.appendChild(btn);
+            });
+
+            const status = document.createElement('div');
+            status.id = "stage1-status";
+            status.className = "text-center font-black text-slate-700 mt-4 text-sm";
+            status.innerHTML = `لقد جمعت: <span class="text-orange-500 text-xl">0</span> من <span class="text-orange-500 text-xl">${stageData.needed}</span> قطع طين صالحة`;
+
+            container.appendChild(grid);
+            container.appendChild(status);
+
+            function updateProgress1() {
+                const countText = document.querySelector("#stage1-status span");
+                countText.textContent = stageData.collected;
+                if (stageData.collected >= stageData.needed) {
+                    completeStage();
+                }
+            }
+        }
+
+        // ================= STAGE 2: Filter Clay =================
+        function setupStage2(container) {
+            stageData.percentClean = 0;
+            
+            const track = document.createElement('div');
+            track.className = "w-full max-w-xs bg-stone-300 h-6 rounded-full border-2 border-slate-400 relative overflow-hidden mb-6 shadow-inner";
+            
+            const fill = document.createElement('div');
+            fill.className = "h-full bg-gradient-to-r from-[#E29578] to-[#B55138] w-0 transition-all duration-100";
+            track.appendChild(fill);
+
+            const handle = document.createElement('div');
+            handle.className = "w-12 h-12 bg-gradient-to-b from-yellow-100 to-amber-200 border-4 border-amber-600 rounded-full flex items-center justify-center text-xl absolute -top-3 cursor-ew-resize shadow-md btn-bounce";
+            handle.style.right = "0px";
+            handle.innerHTML = "🧹";
+            track.appendChild(handle);
+
+            const sieveArea = document.createElement('div');
+            sieveArea.className = "relative w-40 h-40 bg-stone-100 rounded-2xl border-4 border-[#83C5BE] flex flex-col items-center justify-center overflow-hidden mb-4 shadow-md";
+            
+            const pebbles = document.createElement('div');
+            pebbles.className = "absolute inset-0 p-3 grid grid-cols-4 gap-2 pointer-events-none opacity-80";
+            for (let i = 0; i < 12; i++) {
+                const pebble = document.createElement('span');
+                pebble.className = "text-xs";
+                pebble.textContent = Math.random() > 0.5 ? '🪨' : '🟤';
+                pebble.style.transform = `translate(${Math.random()*8}px, ${Math.random()*8}px)`;
+                pebbles.appendChild(pebble);
+            }
+            sieveArea.appendChild(pebbles);
+
+            const claySpill = document.createElement('div');
+            claySpill.className = "w-full h-1/2 bg-amber-800 absolute bottom-0 opacity-40 transition-all duration-300";
+            sieveArea.appendChild(claySpill);
+
+            const textHelp = document.createElement('p');
+            textHelp.className = "text-xs text-[#006D77] font-black mb-2 text-center";
+            textHelp.textContent = "اسحب الغربال الدائري يميناً ويساراً بسرعة لتصفية الطين من الحصى!";
+
+            container.appendChild(sieveArea);
+            container.appendChild(track);
+            container.appendChild(textHelp);
+
+            let isDragging = false;
+            let startX = 0;
+            let countMoves = 0;
+
+            const startDrag = (e) => {
+                isDragging = true;
+                startX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            };
+
+            const doDrag = (e) => {
+                if (!isDragging) return;
+                const x = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const diff = x - startX;
+                if (Math.abs(diff) > 15) {
+                    playSound('squish');
+                    countMoves++;
+                    stageData.percentClean = Math.min(100, Math.floor((countMoves / 20) * 100));
+                    fill.style.width = stageData.percentClean + "%";
+                    
+                    pebbles.style.transform = `translate(${Math.sin(countMoves) * 5}px, ${Math.cos(countMoves) * 5}px)`;
+                    claySpill.style.height = `${50 - (stageData.percentClean / 2)}%`;
+
+                    if (stageData.percentClean >= 100) {
+                        isDragging = false;
+                        completeStage();
+                    }
+                    startX = x;
+                }
+            };
+
+            const endDrag = () => { isDragging = false; };
+
+            handle.addEventListener('mousedown', startDrag);
+            window.addEventListener('mousemove', doDrag);
+            window.addEventListener('mouseup', endDrag);
+
+            handle.addEventListener('touchstart', startDrag);
+            window.addEventListener('touchmove', doDrag);
+            window.addEventListener('touchend', endDrag);
+        }
+
+        // ================= STAGE 3: Knead Clay =================
+        function setupStage3(container) {
+            stageData.kneads = 0;
+            stageData.target = 12;
+
+            const clayBall = document.createElement('div');
+            clayBall.className = "w-40 h-40 bg-gradient-to-br from-amber-800 to-stone-700 rounded-full flex items-center justify-center shadow-lg cursor-pointer transform hover:scale-105 transition-all duration-150 border-4 border-amber-950";
+            clayBall.innerHTML = `<span class="text-4xl">🪵</span>`;
+
+            const counter = document.createElement('div');
+            counter.className = "text-center font-black mt-4 text-slate-700";
+            counter.innerHTML = `جهوزية الطينة: <span class="text-[#E29578] text-2xl" id="knead-count">0</span> / ${stageData.target}`;
+
+            const kneadBtn = document.createElement('button');
+            kneadBtn.className = "btn-bounce mt-4 bg-amber-500 hover:bg-amber-600 text-white font-black px-6 py-2.5 rounded-full border-b-4 border-amber-700 text-md shadow-md";
+            kneadBtn.textContent = "اعجن بيدك! 👋";
+
+            const action = () => {
+                if (stageData.kneads >= stageData.target) return;
+                playSound('squish');
+                stageData.kneads++;
+                document.getElementById('knead-count').textContent = stageData.kneads;
+
+                clayBall.style.transform = "scaleX(1.3) scaleY(0.7)";
+                setTimeout(() => {
+                    clayBall.style.transform = "scale(1)";
+                }, 120);
+
+                if (stageData.kneads >= stageData.target) {
+                    completeStage();
+                }
+            };
+
+            clayBall.onclick = action;
+            kneadBtn.onclick = action;
+
+            container.appendChild(clayBall);
+            container.appendChild(counter);
+            container.appendChild(kneadBtn);
+        }
+
+        // ================= STAGE 4: Shape Clay on Wheel =================
+        function setupStage4(container) {
+            potState.shapeWidth = 35; // start narrow
+            stageData.target = 75; // The desired structural width
+
+            const workspace = document.createElement('div');
+            workspace.className = "flex flex-col items-center justify-center p-2 w-full";
+
+            const wheelFrame = document.createElement('div');
+            wheelFrame.className = "relative w-48 h-56 bg-stone-100 border-2 border-slate-300 rounded-2xl flex items-center justify-center overflow-hidden mb-4 shadow-sm";
+
+            const targetOutline = document.createElement('div');
+            targetOutline.className = "absolute border-4 border-dashed border-emerald-400 opacity-40 rounded-t-[70px] rounded-b-xl pointer-events-none transition-all duration-300";
+            targetOutline.style.width = "125px";
+            targetOutline.style.height = "165px";
+            targetOutline.style.bottom = "30px";
+            wheelFrame.appendChild(targetOutline);
+
+            const potContainer = document.createElement('div');
+            potContainer.id = "shaping-pot-container";
+            potContainer.className = "w-44 h-48 flex items-center justify-center transition-all duration-100 z-10 mt-2";
+            potContainer.innerHTML = getPotHTML(potState);
+            wheelFrame.appendChild(potContainer);
+
+            const pedestal = document.createElement('div');
+            pedestal.className = "absolute bottom-1 w-32 h-6 bg-slate-400 rounded-full shadow-inner border-t-2 border-slate-500 pot-spin";
+            wheelFrame.appendChild(pedestal);
+
+            const slider = document.createElement('input');
+            slider.type = "range";
+            slider.min = "10";
+            slider.max = "100";
+            slider.value = "35";
+            slider.className = "w-56 accent-[#E29578] cursor-pointer mt-2";
+
+            const updateShaping = () => {
+                potState.shapeWidth = parseInt(slider.value);
+                potContainer.innerHTML = getPotHTML(potState);
+
+                const difference = Math.abs(potState.shapeWidth - stageData.target);
+                if (difference <= 6) {
+                    slider.disabled = true;
+                    setTimeout(() => {
+                        completeStage();
+                    }, 500);
+                }
+            };
+
+            slider.oninput = updateShaping;
+
+            workspace.appendChild(wheelFrame);
+            workspace.appendChild(slider);
+            container.appendChild(workspace);
+        }
+
+        // ================= STAGE 5: Smooth Surface =================
+        function setupStage5(container) {
+            stageData.bumpsCleared = 0;
+            stageData.bumps = [
+                { y: 90, side: 'left', active: true },
+                { y: 140, side: 'left', active: true },
+                { y: 110, side: 'right', active: true },
+                { y: 160, side: 'right', active: true }
+            ];
+
+            const wrapper = document.createElement('div');
+            wrapper.className = "flex flex-col items-center justify-center p-2 w-full";
+
+            const potArea = document.createElement('div');
+            potArea.id = "smoothing-pot-area";
+            potArea.className = "w-48 h-56 bg-stone-50 border border-slate-200 rounded-2xl flex items-center justify-center mb-4 shadow-inner relative";
+            potArea.innerHTML = getPotHTML(potState, true);
+            wrapper.appendChild(potArea);
+
+            const helpText = document.createElement('p');
+            helpText.className = "text-xs text-[#006D77] font-black text-center px-4";
+            helpText.textContent = "المس الحبيبات البارزة على جدار الفخار لمسحها بالإسفنجة المائية!";
+            wrapper.appendChild(helpText);
+
+            container.appendChild(wrapper);
+
+            window.clearBump = (index) => {
+                if (!stageData.bumps[index].active) return;
+                playSound('squish');
+                stageData.bumps[index].active = false;
+                stageData.bumpsCleared++;
+
+                potArea.innerHTML = getPotHTML(potState, true);
+
+                if (stageData.bumpsCleared >= stageData.bumps.length) {
+                    potState.isSmoothed = true;
+                    completeStage();
+                }
+            };
+        }
+
+        // ================= STAGE 6: Dry Pot in Sun =================
+        function setupStage6(container) {
+            stageData.cloudsCleared = 0;
+            stageData.totalClouds = 4;
+
+            const landscape = document.createElement('div');
+            landscape.className = "relative w-full max-w-sm h-56 bg-gradient-to-b from-sky-200 to-sky-100 border-4 border-[#83C5BE] rounded-2xl overflow-hidden mb-4 shadow-sm";
+
+            const sun = document.createElement('div');
+            sun.className = "absolute top-4 right-4 w-12 h-12 bg-amber-400 rounded-full border-4 border-yellow-300 flex items-center justify-center text-xl pot-spin shadow-md z-0";
+            sun.textContent = "☀️";
+            landscape.appendChild(sun);
+
+            const wetPotArea = document.createElement('div');
+            wetPotArea.id = "drying-pot-area";
+            wetPotArea.className = "absolute bottom-2 left-1/2 -translate-x-1/2 w-40 h-44 flex items-center justify-center z-10";
+            wetPotArea.innerHTML = getPotHTML(potState);
+            landscape.appendChild(wetPotArea);
+
+            const cloudPositions = [
+                { top: '30px', left: '15%' },
+                { top: '60px', left: '40%' },
+                { top: '90px', left: '10%' },
+                { top: '40px', left: '60%' }
+            ];
+
+            cloudPositions.forEach((pos, idx) => {
+                const cloud = document.createElement('button');
+                cloud.className = "btn-bounce absolute bg-white/95 border border-slate-300 px-3 py-1 rounded-full flex items-center gap-1 cursor-pointer hover:scale-105 z-20 text-slate-600 font-bold text-[10px] shadow-sm animate-bounce";
+                cloud.style.top = pos.top;
+                cloud.style.left = pos.left;
+                cloud.innerHTML = `☁️ غيم غبار`;
+                
+                cloud.onclick = () => {
+                    playSound('click');
+                    cloud.style.transform = 'scale(0)';
+                    setTimeout(() => cloud.remove(), 200);
+                    stageData.cloudsCleared++;
+                    
+                    wetPotArea.innerHTML = getPotHTML(potState);
+
+                    if (stageData.cloudsCleared >= stageData.totalClouds) {
+                        potState.isDried = true;
+                        setTimeout(() => {
+                            completeStage();
+                        }, 600);
+                    }
+                };
+                landscape.appendChild(cloud);
+            });
+
+            container.appendChild(landscape);
+        }
+
+        // ================= STAGE 7: Kiln Firing =================
+        function setupStage7(container) {
+            stageData.temp = 30; // initial temp
+            stageData.optimalTime = 0;
+            stageData.targetOptimal = 8; 
+
+            const kilnWrapper = document.createElement('div');
+            kilnWrapper.className = "flex flex-col items-center w-full max-w-sm";
+
+            const kiln = document.createElement('div');
+            kiln.className = "w-40 h-44 bg-stone-800 rounded-t-full border-4 border-[#E29578] flex flex-col justify-end items-center relative overflow-hidden shadow-inner mb-4";
+            
+            const miniPot = document.createElement('div');
+            miniPot.id = "burning-pot-area";
+            miniPot.className = "absolute bottom-4 w-32 h-36 flex items-center justify-center opacity-70";
+            miniPot.innerHTML = getPotHTML(potState);
+            kiln.appendChild(miniPot);
+
+            const fire = document.createElement('div');
+            fire.id = "kiln-fire";
+            fire.className = "w-full bg-gradient-to-t from-red-600 via-orange-500 to-yellow-300 h-6 opacity-80 transition-all duration-300 z-10";
+            kiln.appendChild(fire);
+
+            const gauge = document.createElement('div');
+            gauge.className = "w-full bg-slate-100 p-2 rounded-xl border border-slate-300 flex flex-col gap-1 relative";
+            
+            const pointer = document.createElement('div');
+            pointer.id = "temp-pointer";
+            pointer.className = "w-5 h-5 bg-red-600 rounded-full flex items-center justify-center text-white text-[10px] font-black absolute transition-all duration-200 z-20";
+            pointer.style.left = "30%";
+            pointer.style.top = "4px";
+            pointer.textContent = "🌡️";
+            gauge.appendChild(pointer);
+
+            const colorTrack = document.createElement('div');
+            colorTrack.className = "w-full h-4 rounded-full flex overflow-hidden text-[8px] font-bold text-center text-white mt-4";
+            colorTrack.innerHTML = `
+                <div class="bg-blue-400 flex-1 flex items-center justify-center">بارد</div>
+                <div class="bg-emerald-500 flex-1 flex items-center justify-center">رائع (متزن)</div>
+                <div class="bg-red-500 flex-1 flex items-center justify-center">ساخن!</div>
+            `;
+            gauge.appendChild(colorTrack);
+
+            const woodBtn = document.createElement('button');
+            woodBtn.className = "btn-bounce bg-amber-700 hover:bg-amber-800 text-white font-black px-6 py-2 rounded-full border-b-4 border-amber-900 text-xs mt-3 shadow";
+            woodBtn.innerHTML = "🪵 أضف حطب لرفع الحرارة";
+
+            const kilnInterval = setInterval(() => {
+                if (currentStage !== 7 || !document.getElementById('burning-pot-area')) {
+                    clearInterval(kilnInterval);
+                    return;
+                }
+                
+                stageData.temp = Math.max(0, stageData.temp - 6);
+                
+                const fireHeight = Math.min(90, stageData.temp * 1.1);
+                document.getElementById('kiln-fire').style.height = `${fireHeight}px`;
+                
+                const pointerLeft = Math.min(90, Math.max(5, stageData.temp));
+                document.getElementById('temp-pointer').style.left = `${pointerLeft}%`;
+
+                document.getElementById('burning-pot-area').innerHTML = getPotHTML(potState);
+
+                if (stageData.temp >= 35 && stageData.temp <= 70) {
+                    stageData.optimalTime++;
+                    document.getElementById('assistant-bubble').textContent = `الفرن يغلي بحرارة مثالية! 🔥 استمر (${stageData.targetOptimal - stageData.optimalTime}) ث ثانية لتجفيف الرطوبة بالكامل!`;
+                    if (stageData.optimalTime >= stageData.targetOptimal) {
+                        clearInterval(kilnInterval);
+                        potState.isFired = true;
+                        completeStage();
+                    }
+                } else if (stageData.temp < 35) {
+                    document.getElementById('assistant-bubble').textContent = `الفرن يبرد بسرعة! سارع بوضع الحطب لموازنة الحرارة 🪵`;
+                } else {
+                    document.getElementById('assistant-bubble').textContent = `حار جداً! دع الحرارة تنخفض حتى لا يتشقق جدار الفخار ⚠️`;
+                }
+            }, 1000);
+
+            woodBtn.onclick = () => {
+                playSound('squish');
+                stageData.temp = Math.min(100, stageData.temp + 16);
+            };
+
+            kilnWrapper.appendChild(kiln);
+            kilnWrapper.appendChild(gauge);
+            kilnWrapper.appendChild(woodBtn);
+            container.appendChild(kilnWrapper);
+        }
+    </script>
+
+    <script>
+        // ================= STAGE 8: Enhanced Plaster Ornamenting =================
+        function setupStage8(container) {
+            stageData.selectedPattern = 0; // Default first pattern
+            stageData.stampScale = 0.55;  // Default scale
+            stageData.stampRotate = 0;    // Default rotation angle
+            stageData.minStamps = 3;
+
+            const mainLayout = document.createElement('div');
+            mainLayout.className = "flex flex-col md:flex-row items-center gap-4 w-full max-w-xl justify-center";
+
+            // RIGHT COLUMN: Selection & Tools (النقوش وأدوات التعديل)
+            const controlPanel = document.createElement('div');
+            controlPanel.className = "flex flex-col gap-3 p-3 bg-stone-100 rounded-2xl border-2 border-[#E29578] w-full md:w-56 shrink-0 text-right";
+
+            const sectionTitle = document.createElement('h4');
+            sectionTitle.className = "font-black text-xs text-[#006D77] mb-1 border-b border-stone-200 pb-1";
+            sectionTitle.textContent = "🎨 اختر النقش الجصي الأحسائي:";
+            controlPanel.appendChild(sectionTitle);
+
+            // Stamps Grid Container
+            const stampGrid = document.createElement('div');
+            stampGrid.className = "grid grid-cols-3 gap-1.5 md:grid-cols-2";
+
+            ahsaOrnaments.forEach((pattern, index) => {
+                const patBtn = document.createElement('button');
+                patBtn.className = "btn-bounce bg-white hover:bg-amber-100 border-2 border-slate-200 p-1.5 rounded-xl flex flex-col items-center justify-center gap-1 shrink-0 transition-all";
+                if (index === 0) {
+                    patBtn.classList.add('border-[#E29578]', 'bg-amber-50');
+                }
+                patBtn.id = `stamp-btn-${index}`;
+                patBtn.innerHTML = `
+                    <div class="pointer-events-none">${pattern.svgBtn}</div>
+                    <span class="text-[8px] md:text-[9px] font-black text-slate-700 text-center leading-tight">${pattern.name}</span>
+                `;
+                patBtn.onclick = () => {
+                    playSound('click');
+                    ahsaOrnaments.forEach((_, i) => {
+                        const b = document.getElementById(`stamp-btn-${i}`);
+                        if (b) b.className = "btn-bounce bg-white hover:bg-amber-100 border-2 border-slate-200 p-1.5 rounded-xl flex flex-col items-center justify-center gap-1 shrink-0 transition-all";
+                    });
+                    patBtn.className = "btn-bounce bg-amber-50 border-2 border-[#E29578] p-1.5 rounded-xl flex flex-col items-center justify-center gap-1 shrink-0 transition-all shadow-inner";
+                    stageData.selectedPattern = index;
+                };
+                stampGrid.appendChild(patBtn);
+            });
+            controlPanel.appendChild(stampGrid);
+
+            // ADVANCED STAMP SLIDERS (حجم ودوران الزخرفة)
+            const adjustTitle = document.createElement('h4');
+            adjustTitle.className = "font-black text-xs text-[#006D77] mt-2 mb-1 border-b border-stone-200 pb-1";
+            adjustTitle.textContent = "⚙️ ضبط الحجم والتدوير:";
+            controlPanel.appendChild(adjustTitle);
+
+            // Size Control
+            const sizeBox = document.createElement('div');
+            sizeBox.className = "flex flex-col gap-0.5";
+            sizeBox.innerHTML = `
+                <div class="flex justify-between text-[10px] font-black text-slate-600">
+                    <span>حجم النقش</span>
+                    <span id="size-label">وسط</span>
+                </div>
+                <input id="stamp-size-slider" type="range" min="30" max="95" value="55" class="w-full accent-[#E29578] cursor-pointer" />
+            `;
+            controlPanel.appendChild(sizeBox);
+
+            // Rotation Control
+            const rotBox = document.createElement('div');
+            rotBox.className = "flex flex-col gap-0.5 mt-1";
+            rotBox.innerHTML = `
+                <div class="flex justify-between text-[10px] font-black text-slate-600">
+                    <span>زاوية الدوران</span>
+                    <span id="rot-label">0°</span>
+                </div>
+                <input id="stamp-rot-slider" type="range" min="0" max="360" value="0" class="w-full accent-[#83C5BE] cursor-pointer" />
+            `;
+            controlPanel.appendChild(rotBox);
+
+            // UTILITIES: Undo & Clear (تراجع ومسح)
+            const utilGrid = document.createElement('div');
+            utilGrid.className = "grid grid-cols-2 gap-2 mt-2";
+
+            const undoBtn = document.createElement('button');
+            undoBtn.className = "btn-bounce bg-amber-500 hover:bg-amber-600 text-white font-black py-1.5 rounded-lg text-[10px] flex items-center justify-center gap-1 shadow";
+            undoBtn.innerHTML = "<i class='fa-solid fa-undo'></i> <span>تراجع</span>";
+            undoBtn.onclick = () => {
+                if (potState.stamps.length > 0) {
+                    playSound('click');
+                    potState.stamps.pop();
+                    dynamicPotWrapper.innerHTML = getPotHTML(potState);
+                    updateStampCountUI();
+                } else {
+                    playSound('fail');
+                }
+            };
+
+            const clearBtn = document.createElement('button');
+            clearBtn.className = "btn-bounce bg-red-400 hover:bg-red-500 text-white font-black py-1.5 rounded-lg text-[10px] flex items-center justify-center gap-1 shadow";
+            clearBtn.innerHTML = "<i class='fa-solid fa-trash'></i> <span>مسح الكل</span>";
+            clearBtn.onclick = () => {
+                if (potState.stamps.length > 0) {
+                    playSound('fail');
+                    potState.stamps = [];
+                    dynamicPotWrapper.innerHTML = getPotHTML(potState);
+                    updateStampCountUI();
+                }
+            };
+            utilGrid.appendChild(undoBtn);
+            utilGrid.appendChild(clearBtn);
+            controlPanel.appendChild(utilGrid);
+
+            // LEFT COLUMN: Interactive Pottery canvas
+            const potCanvasContainer = document.createElement('div');
+            potCanvasContainer.className = "relative w-52 h-64 bg-slate-50 border-4 border-[#83C5BE] rounded-3xl overflow-hidden shadow-inner flex items-center justify-center cursor-crosshair shrink-0";
+            
+            const dynamicPotWrapper = document.createElement('div');
+            dynamicPotWrapper.id = "decorating-canvas";
+            dynamicPotWrapper.className = "w-44 h-52 flex items-center justify-center pointer-events-none";
+            dynamicPotWrapper.innerHTML = getPotHTML(potState);
+            potCanvasContainer.appendChild(dynamicPotWrapper);
+
+            // Placing stamps on custom pot geometry
+            potCanvasContainer.onclick = (e) => {
+                if (stageData.selectedPattern === null) {
+                    playSound('fail');
+                    return;
+                }
+
+                const rect = potCanvasContainer.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+
+                // Simple check to ensure click is roughly on the body coordinates
+                if (clickY < 50 || clickY > 210 || clickX < 40 || clickX > 170) {
+                    playSound('fail');
+                    document.getElementById('assistant-bubble').textContent = "⚠️ انقر بدقة داخل هيكل الفخار لتثبيت الزخرفة!";
+                    return;
+                }
+
+                // Push new stamp to state (convert coordinates relative to SVG scale 200x250 base)
+                const pctX = Math.round((clickX / rect.width) * 200);
+                const pctY = Math.round((clickY / rect.height) * 250);
+
+                playSound('click');
+                potState.stamps.push({
+                    patternIndex: stageData.selectedPattern,
+                    pctX: pctX,
+                    pctY: pctY,
+                    scale: stageData.stampScale,
+                    rotate: stageData.stampRotate
+                });
+
+                // Re-render
+                dynamicPotWrapper.innerHTML = getPotHTML(potState);
+                updateStampCountUI();
+            };
+
+            // Status Bar at Bottom & Done/Next Button
+            const bottomActionArea = document.createElement('div');
+            bottomActionArea.className = "w-full flex flex-col items-center mt-3 gap-2";
+
+            const stampCounter = document.createElement('div');
+            stampCounter.id = "stamp-counter-text";
+            stampCounter.className = "text-center font-bold text-slate-700 text-xs";
+            bottomActionArea.appendChild(stampCounter);
+
+            const doneBtn = document.createElement('button');
+            doneBtn.className = "btn-bounce hidden bg-emerald-400 hover:bg-emerald-500 text-white font-black px-10 py-2.5 rounded-full shadow-lg border-b-4 border-emerald-600 text-sm animate-bounce mt-1";
+            doneBtn.innerHTML = "اعتماد الزخرفة والانتقال ✨";
+            doneBtn.onclick = () => {
+                completeStage();
+            };
+            bottomActionArea.appendChild(doneBtn);
+
+            function updateStampCountUI() {
+                const count = potState.stamps.length;
+                if (count >= stageData.minStamps) {
+                    stampCounter.innerHTML = `لقد وضعت <span class="text-emerald-500 font-extrabold text-sm">${count}</span> زخارف تراثية مذهلة! أصبح الفخار رائعاً جداً! يمكنك الاستمرار بالنقش أو الانتقال.`;
+                    doneBtn.classList.remove('hidden');
+                } else {
+                    stampCounter.innerHTML = `النقوش الحالية: <span class="text-orange-500 font-extrabold text-sm">${count}</span> / ${stageData.minStamps} زخارف مطلوبة على الأقل للتجفيف النهائي.`;
+                    doneBtn.classList.add('hidden');
+                }
+            }
+
+            mainLayout.appendChild(controlPanel);
+            mainLayout.appendChild(potCanvasContainer);
+            
+            container.appendChild(mainLayout);
+            container.appendChild(bottomActionArea);
+
+            updateStampCountUI();
+
+            // Bind sliders
+            setTimeout(() => {
+                const sizeSlider = document.getElementById('stamp-size-slider');
+                const rotSlider = document.getElementById('stamp-rot-slider');
+                const sizeLabel = document.getElementById('size-label');
+                const rotLabel = document.getElementById('rot-label');
+
+                if (sizeSlider) {
+                    sizeSlider.oninput = () => {
+                        const val = parseInt(sizeSlider.value);
+                        stageData.stampScale = val / 100;
+                        if (val < 45) sizeLabel.textContent = "صغير جداً";
+                        else if (val < 60) sizeLabel.textContent = "صغير";
+                        else if (val < 80) sizeLabel.textContent = "وسط";
+                        else sizeLabel.textContent = "كبير";
+                    };
+                }
+                if (rotSlider) {
+                    rotSlider.oninput = () => {
+                        const val = parseInt(rotSlider.value);
+                        stageData.stampRotate = val;
+                        rotLabel.textContent = `${val}°`;
+                    };
+                }
+            }, 100);
+        }
+    </script>
+
+    <script>
+        // ================= STAGE 9: Premium Glazing and Painting =================
+        const brightGlazeColors = [
+            { name: "أزرق الخليج", value: "#006D77", desc: "يمثل زرقة الخليج العربي المحيط بواحتنا" },
+            { name: "تركواز الأحساء", value: "#83C5BE", desc: "مستوحى من مياه عيون الأحساء العذبة" },
+            { name: "رمل هجر", value: "#E29578", desc: "لون الرمال الذهبية المحيطة بالنخيل" },
+            { name: "أبيض جصي", value: "#FFFDF6", desc: "لون الجص التقليدي المستخدم بنقش المنازل" },
+            { name: "فخار محمر", value: "#C87D65", desc: "لون الفخار التراكوتا التقليدي المحروق" },
+            { name: "طين أحسائي", value: "#6D5449", desc: "اللون الأصيل لطمي الواحة الخصب" },
+            { name: "نخلة هجر", value: "#2D5A27", desc: "أخضر ناضج يرمز للملايين من نخيل الأحساء" },
+            { name: "ليل الواحة", value: "#1A2530", desc: "اللون الكحلي الداكن المريح لسماء الهفوف" }
+        ];
+
+        function setupStage9(container) {
+            stageData.selectedColor = "#006D77";
+            stageData.paintedSectors = new Set();
+            stageData.totalSectors = 5; // Rim, Shoulder, Belly, Foot, Handles
+
+            const mainLayout = document.createElement('div');
+            mainLayout.className = "flex flex-col md:flex-row items-center gap-4 w-full max-w-xl justify-center";
+
+            // RIGHT COLUMN: Brush Colors and Gloss Switch
+            const leftPalette = document.createElement('div');
+            leftPalette.className = "flex flex-col gap-3 p-3 bg-stone-100 rounded-2xl border-2 border-[#83C5BE] w-full md:w-56 shrink-0 text-right";
+
+            const paintTitle = document.createElement('h4');
+            paintTitle.className = "font-black text-xs text-[#006D77] mb-1 border-b border-stone-200 pb-1";
+            paintTitle.textContent = "🖌️ اختر لون الطلاء الزجاجي (الجليز):";
+            leftPalette.appendChild(paintTitle);
+
+            // Palette Swatches
+            const swatches = document.createElement('div');
+            swatches.className = "grid grid-cols-4 gap-2 md:grid-cols-4";
+            
+            brightGlazeColors.forEach((color, idx) => {
+                const colBtn = document.createElement('button');
+                colBtn.className = "btn-bounce w-10 h-10 rounded-full border-2 border-white shadow-md relative flex items-center justify-center shrink-0 transition-all hover:scale-110";
+                colBtn.style.backgroundColor = color.value;
+                colBtn.id = `glaze-color-${idx}`;
+                colBtn.title = `${color.name}: ${color.desc}`;
+                
+                if (idx === 0) {
+                    colBtn.innerHTML = "🖌️";
+                    colBtn.classList.add('border-[#006D77]', 'scale-110');
+                }
+
+                colBtn.onclick = () => {
+                    playSound('click');
+                    brightGlazeColors.forEach((_, i) => {
+                        const b = document.getElementById(`glaze-color-${i}`);
+                        if (b) {
+                            b.innerHTML = '';
+                            b.classList.remove('scale-110', 'border-[#006D77]');
+                        }
+                    });
+                    colBtn.innerHTML = "🖌️";
+                    colBtn.classList.add('scale-110', 'border-[#006D77]');
+                    stageData.selectedColor = color.value;
+                    document.getElementById('color-desc-text').textContent = `${color.name}: ${color.desc}`;
+                };
+                swatches.appendChild(colBtn);
+            });
+            leftPalette.appendChild(swatches);
+
+            // Description of selected color
+            const colDesc = document.createElement('p');
+            colDesc.id = "color-desc-text";
+            colDesc.className = "text-[10px] font-bold text-slate-500 mt-1 leading-snug text-center";
+            colDesc.textContent = `${brightGlazeColors[0].name}: ${brightGlazeColors[0].desc}`;
+            leftPalette.appendChild(colDesc);
+
+            // Gloss / Shine Switch Toggle
+            const shineToggleArea = document.createElement('div');
+            shineToggleArea.className = "flex items-center justify-between mt-2 p-2 bg-amber-50 rounded-xl border border-amber-200";
+            shineToggleArea.innerHTML = `
+                <span class="text-[10px] font-black text-slate-700">✨ بريق التلميع الزجاجي (Glaze Shine)</span>
+                <label class="relative inline-flex items-center cursor-pointer select-none">
+                    <input type="checkbox" id="glaze-shine-toggle" class="sr-only peer" ${potState.glazeShine ? 'checked' : ''}>
+                    <div class="w-9 h-5 bg-stone-300 rounded-full peer peer-focus:ring-2 peer-focus:ring-[#83C5BE] peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:height-4 after:h-4 after:w-4 after:transition-all peer-checked:bg-[#83C5BE]"></div>
+                </label>
+            `;
+            leftPalette.appendChild(shineToggleArea);
+
+            // LEFT COLUMN: Paint Area Pot Preview
+            const paintCanvasFrame = document.createElement('div');
+            paintCanvasFrame.className = "relative w-52 h-64 bg-slate-50 border-4 border-[#E29578] rounded-3xl overflow-hidden shadow-inner flex items-center justify-center shrink-0";
+            
+            const coloringPotWrapper = document.createElement('div');
+            coloringPotWrapper.id = "coloring-pot-canvas";
+            coloringPotWrapper.className = "w-44 h-52 flex items-center justify-center";
+            coloringPotWrapper.innerHTML = getPotHTML(potState, false, 'all');
+            paintCanvasFrame.appendChild(coloringPotWrapper);
+
+            mainLayout.appendChild(leftPalette);
+            mainLayout.appendChild(paintCanvasFrame);
+            container.appendChild(mainLayout);
+
+            // Active Sector labels feedback for children
+            const statusArea = document.createElement('div');
+            statusArea.className = "w-full flex flex-col items-center mt-3 gap-2";
+            
+            const labelPrompt = document.createElement('div');
+            labelPrompt.id = "paint-active-prompt";
+            labelPrompt.className = "text-center font-black text-slate-700 text-xs py-1 px-4 bg-white border border-stone-200 rounded-full shadow-sm";
+            labelPrompt.textContent = "قم بتلوين 3 أجزاء مختلفة على الأقل لتفعيل زر اعتماد الألوان. (الملوّن حالياً: 0/3)";
+            statusArea.appendChild(labelPrompt);
+
+            // Done button for painting, starts hidden
+            const doneBtn = document.createElement('button');
+            doneBtn.className = "btn-bounce hidden bg-emerald-400 hover:bg-emerald-500 text-white font-black px-10 py-2.5 rounded-full shadow-lg border-b-4 border-emerald-600 text-sm animate-bounce mt-1";
+            doneBtn.innerHTML = "اعتماد الألوان وافتتاح المعرض! 🌟";
+            doneBtn.onclick = () => {
+                completeStage();
+            };
+            statusArea.appendChild(doneBtn);
+            container.appendChild(statusArea);
+
+            // Elements mapping
+            const elementsMapping = {
+                'part-top': { key: 'top', arName: "العنق (فم الفخار)" },
+                'part-shoulder': { key: 'shoulder', arName: "كتف الفخار العلوي" },
+                'part-middle': { key: 'middle', arName: "وسط الفخار (البطن)" },
+                'part-bottom': { key: 'bottom', arName: "قاعدة الفخار (القدم)" },
+                'part-handles-left': { key: 'handles', arName: "المقابض الجانبية" },
+                'part-handles-right': { key: 'handles', arName: "المقابض الجانبية" }
+            };
+
+            // Event delegation on paintCanvasFrame to prevent losing listeners when innerHTML changes
+            paintCanvasFrame.onclick = (e) => {
+                let target = e.target;
+                let foundKey = null;
+                let foundId = null;
+
+                while (target && target !== paintCanvasFrame) {
+                    if (elementsMapping[target.id]) {
+                        foundId = target.id;
+                        foundKey = elementsMapping[target.id];
+                        break;
+                    }
+                    target = target.parentNode;
+                }
+
+                if (foundKey) {
+                    e.stopPropagation();
+                    playSound('click');
+                    
+                    potState.colors[foundKey.key] = stageData.selectedColor;
+                    stageData.paintedSectors.add(foundKey.key);
+
+                    // Re-render the SVG immediately with new colors
+                    coloringPotWrapper.innerHTML = getPotHTML(potState, false, 'all');
+
+                    // UI Feedbacks
+                    const count = stageData.paintedSectors.size;
+                    if (count >= 3) {
+                        doneBtn.classList.remove('hidden');
+                        labelPrompt.innerHTML = `رائع جداً! لقد لوّنت <span class="text-emerald-600 font-black">${count}</span> أجزاء بنجاح! يمكنك مواصلة التلوين أو الضغط على زر الاعتماد لبدء المعرض! ✨`;
+                    } else {
+                        doneBtn.classList.add('hidden');
+                        labelPrompt.innerHTML = `تلوّن جزء: <span class="text-[#E29578] font-black">${foundKey.arName}</span>. قم بتلوين المزيد لتفعيل الاعتماد! (الملوّن: ${count}/3)`;
+                    }
+
+                    labelPrompt.className = "text-center font-black text-emerald-600 text-xs py-1 px-4 bg-emerald-50 border border-emerald-200 rounded-full shadow-sm animate-pulse";
+                    setTimeout(() => {
+                        const lbl = document.getElementById('paint-active-prompt');
+                        if (lbl) {
+                            lbl.classList.remove('animate-pulse');
+                        }
+                    }, 1000);
+                }
+            };
+
+            // Glaze shine toggle binder
+            const shineInput = document.getElementById('glaze-shine-toggle');
+            if (shineInput) {
+                shineInput.onchange = () => {
+                    playSound('click');
+                    potState.glazeShine = shineInput.checked;
+                    coloringPotWrapper.innerHTML = getPotHTML(potState, false, 'all');
+                };
+            }
+        }
+
+        // ================= STAGE 10: Showcase Al-Ahsa Exhibition =================
+        function setupStage10(container) {
+            const exhibition = document.createElement('div');
+            exhibition.className = "relative w-full max-w-sm h-64 bg-gradient-to-t from-stone-800 via-stone-900 to-slate-900 border-4 border-[#83C5BE] rounded-3xl overflow-hidden flex flex-col justify-between p-3 shadow-xl";
+
+            const archShadow = document.createElement('div');
+            archShadow.className = "absolute inset-x-6 top-3 bottom-14 border-t-8 border-x-8 border-dashed border-amber-400 opacity-20 rounded-t-full pointer-events-none";
+            exhibition.appendChild(archShadow);
+
+            const glow = document.createElement('div');
+            glow.className = "absolute top-4 left-1/2 -translate-x-1/2 w-40 h-40 bg-yellow-100 rounded-full blur-2xl opacity-10 pointer-events-none";
+            exhibition.appendChild(glow);
+
+            const shelf = document.createElement('div');
+            shelf.className = "w-full h-8 bg-gradient-to-b from-amber-800 to-amber-950 border-t-4 border-amber-900 rounded-md z-10 shadow-lg relative";
+            
+            const beautifulPot = document.createElement('div');
+            beautifulPot.className = "w-40 h-44 flex items-center justify-center animate-bounce z-20 relative transform transition-transform";
+            beautifulPot.innerHTML = getPotHTML(potState);
+
+            const heartAnchor = document.createElement('div');
+            heartAnchor.className = "absolute inset-0 pointer-events-none flex items-center justify-center text-4xl overflow-hidden";
+            beautifulPot.appendChild(heartAnchor);
+
+            const starsGroup = document.createElement('div');
+            starsGroup.className = "flex gap-2 justify-center mb-1 z-30";
+
+            for (let i = 1; i <= 5; i++) {
+                const star = document.createElement('button');
+                star.className = "btn-bounce text-2xl cursor-pointer hover:scale-125 transition-transform text-slate-400";
+                star.innerHTML = "★";
+                star.onclick = () => {
+                    playSound('success');
+                    star.className = "text-2xl text-amber-400 scale-125 transition-transform animate-ping";
+                    setTimeout(() => star.classList.remove('animate-ping'), 500);
+                    
+                    const icons = ['👏', '❤️', '😍', '🏺', '✨'];
+                    const praise = document.createElement('span');
+                    praise.textContent = icons[Math.floor(Math.random() * icons.length)];
+                    praise.className = "absolute text-3xl animate-bounce";
+                    praise.style.left = `${Math.random() * 80}%`;
+                    praise.style.top = `${Math.random() * 50}%`;
+                    heartAnchor.appendChild(praise);
+                    
+                    updateScoreUI(5);
+
+                    let activeStarsCount = starsGroup.querySelectorAll('.text-amber-400').length;
+                    if (activeStarsCount >= 3) {
+                        setTimeout(() => {
+                            playSound('complete');
+                            completeStage();
+                        }, 1200);
+                    }
+                };
+                starsGroup.appendChild(star);
+            }
+
+            const label = document.createElement('div');
+            label.className = "bg-amber-100 text-slate-800 text-[10px] font-black px-4 py-1 rounded-full border border-amber-400 z-30 shadow-sm mx-auto mb-2";
+            label.textContent = "صنع في واحة الأحساء التراثية 🌴";
+
+            const shelfContainer = document.createElement('div');
+            shelfContainer.className = "flex flex-col items-center w-full mt-auto";
+            shelfContainer.appendChild(beautifulPot);
+            shelfContainer.appendChild(shelf);
+            shelfContainer.appendChild(label);
+
+            exhibition.appendChild(starsGroup);
+            exhibition.appendChild(shelfContainer);
+
+            container.appendChild(exhibition);
+        }
+
+        // ================= GAME OVER AND EVALUATION SCREEN =================
+        function showGameOver() {
+            clearInterval(timerInterval);
+            playSound('complete');
+            document.getElementById('screen-gameplay').classList.add('hidden');
+            
+            const gameOverScreen = document.getElementById('screen-game-over');
+            gameOverScreen.classList.remove('hidden');
+
+            const finalScoreVal = document.getElementById('final-score-val');
+            finalScoreVal.textContent = `${score}⭐`;
+
+            const starsContainer = document.getElementById('game-over-stars');
+            const playerTitle = document.getElementById('player-title');
+            
+            let starsHTML = '';
+            let titleText = '';
+
+            if (score >= 260) {
+                starsHTML = '<i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>';
+                titleText = "أستاذ حرفة الفخار الأحسائي 👑";
+            } else if (score >= 160) {
+                starsHTML = '<i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-regular fa-star"></i>';
+                titleText = "حرفي أحسائي متميز واعد 🏺";
+            } else {
+                starsHTML = '<i class="fa-solid fa-star"></i><i class="fa-regular fa-star"></i><i class="fa-regular fa-star"></i>';
+                titleText = "مبتدئ محب للتراث الأحسائي 🌴";
+            }
+
+            starsContainer.innerHTML = starsHTML;
+            playerTitle.textContent = titleText;
+        }
+    </script>
+
+</body>
+</html>
